@@ -6,10 +6,10 @@
 
     <!-- Upload Form -->
     <form id="upload-file" method="post" enctype="multipart/form-data" action="/upload">
+        <input type="file" name="file" id="imageUpload" class="sr-only" accept=".png, .jpg, .jpeg" required>
         <label for="imageUpload" class="upload-label">
             📁 Choose Image
         </label>
-        <input type="file" name="file" id="imageUpload" accept=".png, .jpg, .jpeg" required>
         <br>
         <button type="submit" class="btn btn-primary mt-3" id="btn-predict">
             🔍 Predict Sign

@@ -86,3 +86,9 @@ button#btn-predict:hover {
     left: 0;
     width: 100%;
 }
+
+/* Keep the hidden file input keyboard-visible */
+#imageUpload:focus-visible + .upload-label {
+    outline: 3px solid #007bff;
+    outline-offset: 2px;
+}

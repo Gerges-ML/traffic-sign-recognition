@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="Traffic Sign Recognition">
+<rect width="1200" height="300" rx="20" fill="#111827"/>
+<g font-family="Segoe UI,Helvetica,Arial,sans-serif">
+<text x="70" y="128" font-size="52" font-weight="700" fill="#f9fafb">Traffic Sign Recognition</text>
+<text x="72" y="176" font-size="23" fill="#cbd5e1">43 German traffic sign classes · SVM · Flask</text>
+<text x="72" y="226" font-size="19" fill="#fbbf24">Honest evaluation on the official GTSRB test set</text>
+</g>
+<path d="M858 62l74 128H784z" fill="#f9fafb" stroke="#dc2626" stroke-width="14" stroke-linejoin="round"/>
+<circle cx="1000" cy="150" r="64" fill="#f9fafb" stroke="#dc2626" stroke-width="16"/>
+<path d="M1104 100h42l30 30v42l-30 30h-42l-30-30v-42z" fill="#dc2626" stroke="#f9fafb" stroke-width="5"/>
+</svg>

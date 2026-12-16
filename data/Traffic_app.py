@@ -1,20 +1,19 @@
-from flask import Flask, request, render_template, jsonify
-from PIL import Image
-import numpy as np
+import pickle
+from pathlib import Path
+
 import joblib
-import os
-import sys
-app = Flask(__name__)
+import numpy as np
+from flask import Flask, current_app, jsonify, render_template, request
+from PIL import Image, UnidentifiedImageError
 
-# Define your paths
-MODEL_PATH = os.path.join('', 'svm_model.joblib')
-SCALER_PATH = os.path.join('', 'scaler.joblib')
+from .data_preprocessing import IMAGE_SIZE, preprocess_image
 
-# Load model and scaler
-model = joblib.load(MODEL_PATH)
-scaler = joblib.load(SCALER_PATH)
+PROJECT_DIR = Path(__file__).resolve().parent
+MODEL_PATH = PROJECT_DIR / "svm_model.joblib"
+SCALER_PATH = PROJECT_DIR / "scaler.joblib"
+MAX_IMAGE_PIXELS = 25_000_000
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
-# Map class index to human-readable labels
 CLASS_LABELS = {
     0: 'Speed limit (20km/h)',
     1: 'Speed limit (30km/h)',
@@ -62,36 +61,92 @@ CLASS_LABELS = {
 
 }
 
-@app.route('/')
-def index():
-    return render_template('index.html')
 
-@app.route('/upload', methods=['POST'])
-def upload():
-    if 'file' not in request.files:
-        return jsonify({'error': 'No file part'}), 400
+def create_app(model=None, scaler=None):
+    if (model is None) != (scaler is None):
+        raise ValueError("model and scaler must be supplied together")
 
-    file = request.files['file']
+    app = Flask(__name__)
+    app.config.update(
+        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        MODEL_PATH=MODEL_PATH,
+        SCALER_PATH=SCALER_PATH,
+        MODEL=model,
+        SCALER=scaler,
+    )
 
-    if file.filename == '':
-        return jsonify({'error': 'No selected file'}), 400
+    @app.route("/")
+    def index():
+        return render_template("index.html")
 
-    try:
-        # Open and process image
-        image = Image.open(file.stream).convert('RGB')
-        image = image.resize((15, 15))
-        image_array = np.array(image).flatten().reshape(1, -1)
-        image_scaled = scaler.transform(image_array)
+    @app.errorhandler(413)
+    def request_too_large(_error):
+        return jsonify({"error": "Image file is too large."}), 413
 
-        # Predict
-        prediction = model.predict(image_scaled)[0]
-        label = CLASS_LABELS.get(prediction, f"Class {prediction}")
+    @app.route("/upload", methods=["POST"])
+    def upload():
+        if "file" not in request.files:
+            return jsonify({"error": "No file part"}), 400
 
-        return jsonify({'prediction': label})
+        uploaded_file = request.files["file"]
+        if not uploaded_file.filename:
+            return jsonify({"error": "No selected file"}), 400
+        if Path(uploaded_file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
+            return jsonify({"error": "Unsupported image type"}), 400
 
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        try:
+            with Image.open(uploaded_file.stream) as image:
+                if image.width * image.height > MAX_IMAGE_PIXELS:
+                    return jsonify({"error": "Image dimensions are too large"}), 400
+                image_array = preprocess_image(image, IMAGE_SIZE).reshape(1, -1)
+        except (
+            Image.DecompressionBombError,
+            UnidentifiedImageError,
+            OSError,
+            ValueError,
+        ):
+            return jsonify({"error": "Invalid or unsupported image"}), 400
+
+        model = app.config["MODEL"]
+        scaler = app.config["SCALER"]
+        if model is None:
+            try:
+                model = joblib.load(app.config["MODEL_PATH"])
+                scaler = joblib.load(app.config["SCALER_PATH"])
+            except FileNotFoundError:
+                current_app.logger.error(
+                    "Model artifacts are missing; train the model before serving predictions."
+                )
+                return jsonify({"error": "Model artifacts are unavailable"}), 503
+            except (
+                AttributeError,
+                EOFError,
+                ImportError,
+                OSError,
+                pickle.UnpicklingError,
+                ValueError,
+            ):
+                current_app.logger.exception("Could not load model artifacts")
+                return jsonify({"error": "Model artifacts could not be loaded"}), 503
+            app.config["MODEL"] = model
+            app.config["SCALER"] = scaler
+
+        try:
+            prediction = model.predict(scaler.transform(image_array))[0]
+        except (AttributeError, TypeError, ValueError):
+            current_app.logger.exception("Model prediction failed")
+            return jsonify({"error": "Could not process this image"}), 500
+
+        class_id = int(prediction)
+        return jsonify(
+            {"prediction": CLASS_LABELS.get(class_id, f"Class {class_id}")}
+        )
+
+    return app
 
 
-if __name__ == '__main__':
-    app.run(debug=True,use_reloader=False)
+app = create_app()
+
+
+if __name__ == "__main__":
+    app.run(debug=False, use_reloader=False)

@@ -130,9 +130,9 @@ Training RBF SVMs on this many images takes several minutes on a single CPU core
 
 A six-person team project:
 
+- Gerges Emad Rizk
 - Hassan khalaf hassan
 - Siraj Al-Din Asim
-- Girgis Imad Rizk
 - Ahmed Saleh Mohammed
 - Basil Amin Mohammed Ahmed
 - Ahmed Nasser Arman

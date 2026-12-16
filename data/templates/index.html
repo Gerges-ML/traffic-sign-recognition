@@ -60,15 +60,17 @@
             method: "POST",
             body: formData
         })
-        .then(res => res.json())
-        .then(data => {
+        .then(async response => {
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || "Could not process the image.");
+            }
             loader.style.display = "none";
             result.textContent = `🧠 Prediction: ${data.prediction}`;
         })
-        .catch(err => {
+        .catch(() => {
             loader.style.display = "none";
             result.textContent = "❌ Error: Could not process the image.";
-            console.error(err);
         });
     });
 </script>
